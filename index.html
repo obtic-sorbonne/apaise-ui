@@ -1085,7 +1085,10 @@ input[type=range].plut-emo-sl::-moz-range-track { background:transparent; }
       <p style="font-size:12.5px;color:var(--t2);margin-bottom:14px;">
         Format attendu : chaque tour de parole sur une ligne, précédé de <code style="background:var(--bg);padding:1px 5px;border-radius:3px;">PATIENT:</code> ou <code style="background:var(--bg);padding:1px 5px;border-radius:3px;">PSYCHIATRE:</code>
       </p>
-      <textarea id="ann-raw-input" placeholder="PATIENT: Je me sens très fatigué ces derniers temps, je n'arrive plus à dormir.&#10;PSYCHIATRE: Depuis combien de temps observez-vous cela ?&#10;PATIENT: Depuis environ trois semaines, peut-être un peu plus." style="width:100%;height:130px;padding:10px 13px;border:1.5px solid var(--bd);border-radius:8px;font-size:13px;font-family:system-ui,sans-serif;color:var(--t1);background:var(--bg);resize:vertical;line-height:1.6;"></textarea>
+      <!-- Exemple de format (texte fixe, non modifiable) -->
+      <div style="padding:10px 13px;border:1.5px dashed var(--bd);border-radius:8px;font-size:12.5px;line-height:1.6;color:var(--t3);background:var(--bg);font-family:system-ui,sans-serif;user-select:text;"><div style="font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;">Exemple</div>PATIENT: Je me sens très fatigué ces derniers temps, je n'arrive plus à dormir.<br>PSYCHIATRE: Depuis combien de temps observez-vous cela ?<br>PATIENT: Depuis environ trois semaines, peut-être un peu plus.</div>
+      <!-- Champ caché : conserve le texte chargé (utilisé par le code pour la sauvegarde) -->
+      <textarea id="ann-raw-input" style="display:none;"></textarea>
       <div style="display:flex;gap:9px;margin-top:10px;align-items:center;">
         <label style="font-size:12.5px;color:var(--t2);cursor:pointer;">
           <input type="file" id="ann-file-input" accept=".txt,.json" style="display:none;" onchange="annLoadFile(this)">
@@ -5952,6 +5955,13 @@ function gestRenderHeatmap(comp, tourTextes, cats, vectors, annotateurs, presVec
 // Valeur : fi (index du fichier choisi) ou null
 let _reconChoix = {};
 let _reconPatTours = [];
+// Retrouve le tour patient par sa POSITION (n-ième tour patient), comme le calcul des kappas,
+// et non par son texte : sinon les réponses identiques (« Oui. », « Hum. »…) affichaient toutes
+// les annotations de la première occurrence.
+function _reconGetPatTour(fTours, patIdx, texte) {
+  const pts = (fTours || []).filter(t => (t.locuteur || t.speaker || '') === 'patient');
+  return pts[patIdx] || (fTours || []).find(t => (t.texte || t.text || '') === texte) || null;
+}
 let _reconAnnDataMap = {};
 
 function gestAppendTourComparison(comp, tourTextes, vectors, cats, annotateurs) {
@@ -5978,13 +5988,12 @@ function gestAppendTourComparison(comp, tourTextes, vectors, cats, annotateurs) 
   tourTextes.forEach((texte, patIdx) => {
     _reconPatTours.push({ texte, patIdx });
 
-    const refIdx = allRef.findIndex(t => (t.texte || t.text || '') === texte);
 
     // Collecter les états de chaque annotateur pour ce tour
     const etats = annotateurs.map(ann => {
       const fData = annDataMap[ann];
       const fTours = fData ? (fData.tours || []) : [];
-      const fTour = fTours[refIdx] || fTours.find(t => (t.texte || t.text || '') === texte);
+      const fTour = _reconGetPatTour(fTours, patIdx, texte);
       if (!fTour) return null;
       const noEmo = fTour.absence_emotion || false;
       const emos = new Set((fTour.annotations || []).flatMap(gestAnnEmos));
@@ -6052,7 +6061,7 @@ function gestAppendTourComparison(comp, tourTextes, vectors, cats, annotateurs) 
     annotateurs.forEach((ann, fi) => {
       const fData = annDataMap[ann];
       const fTours = fData ? (fData.tours || []) : [];
-      const fTour = fTours[refIdx] || fTours.find(t => (t.texte || t.text || '') === texte);
+      const fTour = _reconGetPatTour(fTours, patIdx, texte);
       const anns = fTour ? (fTour.annotations || []) : [];
       const noEmo = fTour ? fTour.absence_emotion : false;
 
