@@ -15,3 +15,6 @@ L'ensemble fonctionne entièrement dans le navigateur, comme une application web
 Version en ligne: https://obtic-sorbonne.github.io/apaise-ui/
 
 Contact: motasem.alrahabi@gmail.com
+
+## Licence
+MIT © 2026 Motasem Alrahabi
